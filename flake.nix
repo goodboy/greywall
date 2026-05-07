@@ -109,7 +109,12 @@
         devShells.default = pkgs.mkShell {
           name = "greywall";
 
-          packages = with pkgs; [
+          # The packaged greywall (with NixOS wrapper) is included so `greywall`
+          # resolves on PATH inside the shell. Note: it's built from the source
+          # at evaluation time and is NOT re-built when you change source files.
+          # For iterating on source, use `go build ./cmd/greywall` and run the
+          # resulting `./greywall` directly.
+          packages = (with pkgs; [
             go_1_25
             gopls
             gofumpt
@@ -118,11 +123,12 @@
             git
             curl
             unzip
-          ] ++ lib.optionals stdenv.isLinux [
-            bubblewrap
-            socat
-            tun2socks
+          ]) ++ lib.optionals pkgs.stdenv.isLinux [
+            pkgs.bubblewrap
+            pkgs.socat
+            pkgs.tun2socks
             greyproxy
+            self.packages.${system}.greywall
           ];
 
           shellHook = lib.optionalString pkgs.stdenv.isLinux ''
@@ -217,6 +223,7 @@
     // {
       overlays.default = final: prev: {
         greywall = self.packages.${prev.stdenv.hostPlatform.system}.greywall;
+        greyproxy = self.packages.${prev.stdenv.hostPlatform.system}.greyproxy;
       };
     };
 }
